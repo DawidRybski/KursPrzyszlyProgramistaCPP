@@ -28,6 +28,7 @@ struct User
 
 void registration(vector <User> &users);
 int login(vector <User> &users, int usersNumber);
+void logOut(int &loggedUserId, vector<Person> &people);
 void changePassword(vector <User> &users, int usersNumber, int loggedUserId);
 void readUsersFromFile(vector <User> &users);
 void overrideUsersFile (vector <User> &users);
@@ -35,21 +36,36 @@ bool comparePeopleId(const Person &a, const Person &b);
 string readLine();
 char readChar();
 int readInt();
-void addPerson(vector <Person> &people, int loggedUserId);
-void readPeopleFromFile(vector <Person> &people, int loggedUserId);
+Person readNewPersonData(int loggedUserId, int lastPersonId);
+void addPersonToFile(Person person);
+int addPerson(vector <Person> &people, int loggedUserId, int lastPersonId);
+int readPeopleFromFile(vector <Person> &people, int loggedUserId);
+bool findPersonById (vector <Person> &people);
 void overrideFileByErase (const Person &erasedPerson);
 void overrideFileByModify (const Person &modifiedPerson);
 void showPeopleByName (vector <Person> &people);
 void showPeopleBySurname (vector <Person> &people);
 void showPeopleList (vector <Person> &people);
 void erasePerson (vector <Person> &people);
+void replacePersonName(vector <Person> &people, Person modifiedPerson, int personId);
+void replacePersonSurname(vector <Person> &people, Person modifiedPerson, int personId);
+void replacePersonNumber(vector <Person> &people, Person modifiedPerson, int personId);
+void replacePersonEmail(vector <Person> &people, Person modifiedPerson, int personId);
+void replacePersonAddress(vector <Person> &people, Person modifiedPerson, int personId);
+void displayEditPersonMenu();
+void displayMainMenu();
+void displayUserMenu();
 void editPerson (vector <Person> &people);
+void separatePersonDataByPipe(Person separatedPerson, fstream &file);
+int readPersonIdFromFile(string line);
+
 
 int main()
 {
     vector <Person> people;
     vector <User> users;
     int loggedUserId = 0;
+    int lastPersonId = 0;
     int usersNumber = 0;
     int peopleNumber = 0;
     bool run = true;
@@ -62,11 +78,7 @@ int main()
         if (loggedUserId == 0)
         {
             system("cls");
-            cout << ">>> MENU GLOWNE <<<" << endl << endl;
-            cout << "1. Rejestracja" << endl;
-            cout << "2. Logowanie" << endl;
-            cout << "9. Zakoncz program" << endl;
-            cout << "Twoj wybor: ";
+            displayMainMenu();
 
             choice = readChar();
 
@@ -85,28 +97,18 @@ int main()
         }
         else
         {
-            readPeopleFromFile(people, loggedUserId);
+            if (people.empty())
+                lastPersonId = readPeopleFromFile(people, loggedUserId);
+
             system("cls");
-            cout << ">>> MENU UZYTKOWNIKA <<<" << endl;
-            cout << "----------------------------" << endl;
-            cout << "1. Dodaj adresata" << endl;
-            cout << "2. Wyszukaj po imieniu" << endl;
-            cout << "3. Wyszukaj po nazwisku" << endl;
-            cout << "4. Wyswietl wszystkich adresatow" << endl;
-            cout << "5. Usun adresata" << endl;
-            cout << "6. Edytuj adresata" << endl;
-            cout << "----------------------------" << endl;
-            cout << "7. Zmiana hasla" << endl;
-            cout << "8. Wyloguj sie" << endl;
-            cout << "----------------------------" << endl;
-            cout << "Twoj wybor: ";
+            displayUserMenu();
             choice = readChar();
 
             switch(choice)
             {
                 case '1':
                     system("cls");
-                    addPerson(people, loggedUserId);
+                    lastPersonId = addPerson(people, loggedUserId, lastPersonId);
                     break;
                 case '2':
                     system("cls");
@@ -134,7 +136,7 @@ int main()
                     break;
                 case '8':
                     system("cls");
-                    loggedUserId = 0;
+                    logOut(loggedUserId, people);
                     break;
             }
         }
@@ -205,6 +207,12 @@ int login(vector <User> &users, int usersNumber)
     cout << "Nie ma uzytkownika z takim loginem." << endl;
     Sleep(2000);
     return 0;
+}
+
+void logOut(int &loggedUserId, vector<Person> &people)
+{
+    loggedUserId = 0;
+    people.clear();
 }
 
 void changePassword(vector <User> &users, int usersNumber, int loggedUserId)
@@ -331,67 +339,34 @@ int readInt()
     return number;
 }
 
-void addPerson(vector <Person> &people, int loggedUserId)
+Person readNewPersonData(int loggedUserId, int lastPersonId)
 {
+    Person person;
+    person.id = ++lastPersonId;
+    person.userId = loggedUserId;
     string name, surname, phoneNumber, email, address;
     cout << "Podaj imie:";
-    name = readLine();
+    person.name = readLine();
     cout << "Podaj nazwisko:";
-    surname = readLine();
+    person.surname = readLine();
     cout << "Podaj numer telefonu:";
-    phoneNumber = readLine();
+    person.phoneNumber = readLine();
     cout << "Podaj adres email:";
-    email = readLine();
+    person.email = readLine();
     cout << "Podaj adres zamieszkania:";
-    address = readLine();
+    person.address = readLine();
 
-    fstream file;
-    file.open("ksiazka_adresowa.txt", ios::in);
+    return person;
+}
 
-    int lastId = 0;
-    if (file.good())
-    {
-        string line;
-        while(getline(file, line))
-        {
-            stringstream ss(line);
-            string idStr;
-            getline(ss, idStr, '|');
-            int id = stoi(idStr);
-            if (id > lastId)
-                lastId = id;
-        }
-    }
-    else
-    {
-        cout << "Nie udalo sie otworzyc pliku do odczytu." << endl;
-    }
-    file.close();
-
-    Person newPerson;
-    newPerson.id = lastId + 1;
-    newPerson.userId = loggedUserId;
-    newPerson.name = name;
-    newPerson.surname = surname;
-    newPerson.phoneNumber = phoneNumber;
-    newPerson.email = email;
-    newPerson.address = address;
-    people.push_back(newPerson);
-    sort(people.begin(), people.end(), comparePeopleId);
-
+void addPersonToFile(Person newPerson)
+{
     fstream fileOverride;
     fileOverride.open("ksiazka_adresowa.txt", ios::out | ios::app);
 
     if (fileOverride.good())
     {
-        fileOverride
-        << newPerson.id << "|"
-        << newPerson.userId << "|"
-        << newPerson.name << "|"
-        << newPerson.surname << "|"
-        << newPerson.phoneNumber << "|"
-        << newPerson.email << "|"
-        << newPerson.address << endl;
+        separatePersonDataByPipe(newPerson, fileOverride);
         fileOverride.close();
     }
     else
@@ -399,11 +374,26 @@ void addPerson(vector <Person> &people, int loggedUserId)
         cout << "Nie udalo sie otworzyc pliku do zapisu." << endl;
     }
     fileOverride.close();
-
-    cout << endl << "Osoba zostala dodana" << endl; system("pause");
 }
 
-void readPeopleFromFile(vector <Person> &people, int loggedUserId)
+int addPerson(vector <Person> &people, int loggedUserId, int lastPersonId)
+{
+    Person newPerson;
+    newPerson = readNewPersonData(loggedUserId, lastPersonId);
+
+    people.push_back(newPerson);
+    sort(people.begin(), people.end(), comparePeopleId);
+
+    fstream fileOverride;
+    fileOverride.open("ksiazka_adresowa.txt", ios::out | ios::app);
+
+    addPersonToFile(newPerson);
+
+    cout << endl << "Osoba zostala dodana" << endl; system("pause");
+    return newPerson.id;
+}
+
+int readPeopleFromFile(vector <Person> &people, int loggedUserId)
 {
     people.clear();
     string line = "";
@@ -413,6 +403,8 @@ void readPeopleFromFile(vector <Person> &people, int loggedUserId)
 
     Person person;
     string data = "";
+
+    int idOstatniegoAdresata = 0;
 
     while(getline(file, line))
     {
@@ -435,12 +427,19 @@ void readPeopleFromFile(vector <Person> &people, int loggedUserId)
             data = "";
         }
 
+        idOstatniegoAdresata = person.id;
+
         if (person.userId == loggedUserId)
         {
             people.push_back(person);
         }
     }
     file.close();
+
+    if (!(people.empty()))
+        return idOstatniegoAdresata;
+    else
+        return 0;
 }
 
 void overrideFileByErase (const Person &erasedPerson)
@@ -462,13 +461,9 @@ void overrideFileByErase (const Person &erasedPerson)
 
     while(getline(file, line))
     {
-        stringstream ss(line);
-        string idStr;
+        int idFromFile = readPersonIdFromFile(line);
 
-        getline(ss, idStr, '|');
-        int id = stoi(idStr);
-
-        if (erasedPerson.id == stoi(idStr))
+        if (erasedPerson.id == idFromFile)
         {
             continue;
         }
@@ -503,21 +498,11 @@ void overrideFileByModify (const Person &modifiedPerson)
 
     while(getline(file, line))
     {
-        stringstream ss(line);
-        string idStr;
+        int idFromFile = readPersonIdFromFile(line);
 
-        getline(ss, idStr, '|');
-        int id = stoi(idStr);
-
-        if (modifiedPerson.id == stoi(idStr))
+        if (modifiedPerson.id == idFromFile)
         {
-            tempFile << modifiedPerson.id << "|";
-            tempFile << modifiedPerson.userId << "|";
-            tempFile << modifiedPerson.name << "|";
-            tempFile << modifiedPerson.surname << "|";
-            tempFile << modifiedPerson.phoneNumber << "|";
-            tempFile << modifiedPerson.email << "|";
-            tempFile << modifiedPerson.address << endl;
+            separatePersonDataByPipe(modifiedPerson, tempFile);
         }
         else
         {
@@ -606,23 +591,35 @@ void showPeopleList (vector <Person> &people)
     system("pause");
 }
 
-void erasePerson (vector <Person> &people)
+bool findPersonById (vector <Person> &people, int personId)
 {
-    cout << "Podaj id adresata:";
-    int personId = readInt();
     bool foundId = false;
 
-    for (Person person: people)
+    for (Person &person : people)
     {
         if (person.id == personId)
         {
             foundId = true;
+            break;
         }
     }
 
     if (!foundId)
     {
         cout << "Nie znaleziono adresata o podanym ID." << endl;
+    }
+
+    return foundId;
+}
+
+void erasePerson (vector <Person> &people)
+{
+    cout << "Podaj id adresata:";
+    int personId = readInt();
+    bool foundId = findPersonById(people, personId);
+
+    if (!foundId)
+    {
         system("pause");
         return;
     }
@@ -652,41 +649,101 @@ void erasePerson (vector <Person> &people)
     system("pause");
 }
 
-void editPerson (vector <Person> &people)
+void replacePersonName(vector <Person> &people, Person modifiedPerson, int personId)
 {
-    cout << "Wprowadz id adresata, ktorego chcesz edytowac: ";
-    int personId = readInt();
-    bool runEditPerson = false;
-
+    cout << "Wprowadz nowe imie:";
     for (Person &person : people)
     {
         if (person.id == personId)
         {
-            runEditPerson = true;
+            person.name = readLine();
+            modifiedPerson = person;
             break;
         }
     }
+    overrideFileByModify(modifiedPerson);
+    cout << "Imie adresata zostalo zmienione." << endl;
+}
 
-    if (runEditPerson == false)
+void replacePersonSurname(vector <Person> &people, Person modifiedPerson, int personId)
+{
+    cout << "Wprowadz nowe nazwisko:";
+    for (Person &person : people)
     {
-        cout << "Nie znaleziono adresata o podanym id." << endl;
+        if (person.id == personId)
+        {
+            person.surname = readLine();
+            modifiedPerson = person;
+            break;
+        }
+    }
+    overrideFileByModify(modifiedPerson);
+    cout << "Nazwisko adresata zostalo zmienione." << endl;
+}
+
+void replacePersonNumber(vector <Person> &people, Person modifiedPerson, int personId)
+{
+    cout << "Wprowadz nowy numer telefonu:";
+    for (Person &person : people)
+    {
+        if (person.id == personId)
+        {
+            person.phoneNumber = readLine();
+            modifiedPerson = person;
+            break;
+        }
+    }
+    overrideFileByModify(modifiedPerson);
+    cout << "Numer adresata zostalo zmienione." << endl;
+}
+
+void replacePersonEmail(vector <Person> &people, Person modifiedPerson, int personId)
+{
+    cout << "Wprowadz nowy email:";
+    for (Person &person : people)
+    {
+        if (person.id == personId)
+        {
+            person.email = readLine();
+            modifiedPerson = person;
+            break;
+        }
+    }
+    overrideFileByModify(modifiedPerson);
+    cout << "Email adresata zostalo zmienione." << endl;
+}
+
+void replacePersonAddress(vector <Person> &people, Person modifiedPerson, int personId)
+{
+    cout << "Wprowadz nowy adres:";
+    for (Person &person : people)
+    {
+        if (person.id == personId)
+        {
+            person.address = readLine();
+            modifiedPerson = person;
+            break;
+        }
+    }
+    overrideFileByModify(modifiedPerson);
+    cout << "Adres zamieszkania adresata zostalo zmienione." << endl;
+}
+
+void editPerson (vector <Person> &people)
+{
+    cout << "Wprowadz id adresata, ktorego chcesz edytowac: ";
+    int personId = readInt();
+    bool foundId = findPersonById(people, personId);
+
+    if (!foundId)
+    {
         system("pause");
         return;
     }
 
-
-    while (runEditPerson)
+    while (foundId)
     {
-        cout << endl << "Wybierz, ktore dane chcesz edytowac:" << endl;
-        cout << "1 - imie" << endl;
-        cout << "2 - nazwisko" << endl;
-        cout << "3 - numer telefonu" << endl;
-        cout << "4 - email" << endl;
-        cout << "5 - adres" << endl;
-        cout << "6 - powrot do menu" << endl << endl;
-        cout << "Twoj wybor: ";
-
-
+        displayEditPersonMenu();
         char choice = readChar();
         Person modifiedPerson;
         switch(choice)
@@ -694,92 +751,95 @@ void editPerson (vector <Person> &people)
             case '1':
             {
                 system("cls");
-                cout << "Wprowadz nowe imie:";
-                for (Person &person : people)
-                {
-                    if (person.id == personId)
-                    {
-                        person.name = readLine();
-                        modifiedPerson = person;
-                        break;
-                    }
-                }
-                overrideFileByModify(modifiedPerson);
-                cout << "Imie adresata zostalo zmienione." << endl;
+                replacePersonName(people, modifiedPerson, personId);
                 break;
             }
 
             case '2':
             {
                 system("cls");
-                cout << "Wprowadz nowe nazwisko:";
-                for (Person &person : people)
-                {
-                    if (person.id == personId)
-                    {
-                        person.surname = readLine();
-                        modifiedPerson = person;
-                        break;
-                    }
-                }
-                overrideFileByModify(modifiedPerson);
-                cout << "Nazwisko adresata zostalo zmienione." << endl;
+                replacePersonSurname(people, modifiedPerson, personId);
                 break;
             }
             case '3':
             {
                 system("cls");
-                cout << "Wprowadz nowy numer telefonu:";
-                for (Person &person : people)
-                {
-                    if (person.id == personId)
-                    {
-                        person.phoneNumber = readLine();
-                        modifiedPerson = person;
-                        break;
-                    }
-                }
-                overrideFileByModify(modifiedPerson);
-                cout << "Numer telefonu adresata zostalo zmienione." << endl;
+                replacePersonNumber(people, modifiedPerson, personId);
                 break;
             }
             case '4':
             {
                 system("cls");
-                cout << "Wprowadz nowy email:";
-                for (Person &person : people)
-                {
-                    if (person.id == personId)
-                    {
-                        person.email = readLine();
-                        modifiedPerson = person;
-                        break;
-                    }
-                }
-                overrideFileByModify(modifiedPerson);
-                cout << "Email adresata zostalo zmienione." << endl;
+                replacePersonEmail(people, modifiedPerson, personId);
                 break;
             }
             case '5':
             {
                 system("cls");
-                cout << "Wprowadz nowy adres:";
-                for (Person &person : people)
-                {
-                    if (person.id == personId)
-                    {
-                        person.address = readLine();
-                        modifiedPerson = person;
-                        break;
-                    }
-                }
-                overrideFileByModify(modifiedPerson);
-                cout << "Adres zamieszkania adresata zostalo zmienione." << endl;
+                replacePersonAddress(people, modifiedPerson, personId);
                 break;
             }
             case '6':
-                runEditPerson = false;
+                foundId = false;
                 break;
         }
     }
 }
+
+void displayEditPersonMenu()
+{
+    cout << endl << "Wybierz, ktore dane chcesz edytowac:" << endl;
+    cout << "1 - imie" << endl;
+    cout << "2 - nazwisko" << endl;
+    cout << "3 - numer telefonu" << endl;
+    cout << "4 - email" << endl;
+    cout << "5 - adres" << endl;
+    cout << "6 - powrot do menu" << endl << endl;
+    cout << "Twoj wybor: ";
+}
+
+void displayMainMenu()
+{
+    cout << ">>> MENU GLOWNE <<<" << endl << endl;
+    cout << "1. Rejestracja" << endl;
+    cout << "2. Logowanie" << endl;
+    cout << "9. Zakoncz program" << endl;
+    cout << "Twoj wybor: ";
+}
+
+void displayUserMenu()
+{
+    cout << ">>> MENU UZYTKOWNIKA <<<" << endl;
+    cout << "----------------------------" << endl;
+    cout << "1. Dodaj adresata" << endl;
+    cout << "2. Wyszukaj po imieniu" << endl;
+    cout << "3. Wyszukaj po nazwisku" << endl;
+    cout << "4. Wyswietl wszystkich adresatow" << endl;
+    cout << "5. Usun adresata" << endl;
+    cout << "6. Edytuj adresata" << endl;
+    cout << "----------------------------" << endl;
+    cout << "7. Zmiana hasla" << endl;
+    cout << "8. Wyloguj sie" << endl;
+    cout << "----------------------------" << endl;
+    cout << "Twoj wybor: ";
+}
+
+void separatePersonDataByPipe(Person separatedPerson, fstream &file)
+{
+    file << separatedPerson.id << "|";
+    file << separatedPerson.userId << "|";
+    file << separatedPerson.name << "|";
+    file << separatedPerson.surname << "|";
+    file << separatedPerson.phoneNumber << "|";
+    file << separatedPerson.email << "|";
+    file << separatedPerson.address << endl;
+}
+
+int readPersonIdFromFile(string line)
+{
+    stringstream ss(line);
+    string idStr;
+    getline(ss, idStr, '|');
+    return stoi(idStr);
+}
+
